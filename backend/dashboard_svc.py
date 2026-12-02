@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from auth import AuthHeader, require_user
 from db import connect
 from i18n_labels import help_pack
-from season_rules import recommend_next_actions, season_health
+from season_rules import crop_conflict_note, find_crop_conflicts, recommend_next_actions, season_health
 from workflow import build_pipeline_view
 
 router = APIRouter(tags=["dashboard"])
@@ -73,6 +73,12 @@ def season_board(season_id: int, authorization: AuthHeader):
         sealed = next((r["c"] for r in dus if r["status"] == "sealed"), 0)
         formal = next((r["c"] for r in certs if r["cert_kind"] == "formal"), 0)
         health = season_health(entries, plots, pheno_n, sealed, formal)
+        # seedtrial-13：作物冲突与入试册同源扫描，禁止把错位入试映成健康假绿
+        crop_conflicts = find_crop_conflicts(conn, season_id)
+        if crop_conflicts:
+            health["notes"].insert(0, crop_conflict_note(crop_conflicts))
+            health["score"] = min(health["score"], 40)
+            health["grade"] = "弱"
         pipeline = build_pipeline_view(
             season_open=season["status"] == "open",
             plot_ok=plots >= max(entries, 1) * 2,
@@ -87,6 +93,8 @@ def season_board(season_id: int, authorization: AuthHeader):
             "phenotype_rows": pheno_n,
             "dus_by_status": {r["status"]: r["c"] for r in dus},
             "certs_by_kind": {r["cert_kind"]: r["c"] for r in certs},
+            "crop_conflicts": crop_conflicts,
+            "crop_conflict_count": len(crop_conflicts),
             "health": health,
             "next_actions": recommend_next_actions(health, []),
             "pipeline": pipeline,

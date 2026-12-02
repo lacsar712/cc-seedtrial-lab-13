@@ -28,9 +28,13 @@ def sha_password(pw: str) -> str:
 
 def connect() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    # seedtrial-13 并发段：入试互斥下多路写同一库，给足锁等待并启用 WAL，
+    # 写事务串行化时队列可在忙等窗口内排空，避免“database is locked”误杀落败方。
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=30000")
+    conn.execute("PRAGMA journal_mode=WAL")
     return conn
 
 

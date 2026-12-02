@@ -79,8 +79,11 @@ def compare_to_check(season_id: int, variety_id: int, authorization: AuthHeader)
     )
     return {
         "season_id": season_id,
+        "season_crop": season["crop"],
         "candidate": dict(cand),
         "check": dict(check),
+        # seedtrial-13：候选/对照/季三者作物分册对读，错位时对照页显冲突而非假算
+        "crop_match": cand["crop"] == season["crop"] and check["crop"] == season["crop"],
         "items": items,
         "dus_proxy": proxy,
     }

@@ -1,6 +1,8 @@
 """试验季业务规则：入试门槛、小区重复、性状齐套与发证前置。"""
 from __future__ import annotations
 
+import sqlite3
+
 from fastapi import HTTPException
 
 from models import TRAIT_CODES
@@ -11,14 +13,67 @@ MIN_CANDIDATE_ENTRIES = 1
 MIN_PHENO_ROWS_FOR_SEAL = 5
 MIN_TRAIT_KINDS_FOR_SEAL = 3
 
+# seedtrial-13：入试互斥占位键前缀（并发段独立约定，不入取舍册正文）
+ENTRY_MUTEX_KEY_PREFIX = "入试互斥"
+ENTRY_MUTEX_TTL_SECONDS = 300
 
-def assert_can_add_entry(season_status: str, existing_count: int, role: str) -> None:
+
+def entry_mutex_key(season_id: int) -> str:
+    """入试班互斥占位键：每季一把，两路并发抢同一键。"""
+    return f"{ENTRY_MUTEX_KEY_PREFIX}:{season_id}"
+
+
+def assert_crop_consistent(season_crop: str | None, variety_crop: str | None) -> None:
+    """作物一致闸（品种册联查后的唯一判据）：作物字段与入试行错位即拒。"""
+    if season_crop != variety_crop:
+        raise HTTPException(400, "品种作物与试验季作物不一致，禁止入试")
+
+
+def find_crop_conflicts(conn: sqlite3.Connection, season_id: int) -> list[dict]:
+    """分册对读：trial_entries 入试登记行 JOIN varieties 品种册 JOIN trial_seasons 季册，
+
+    找出品种作物与季作物错位的正式入试行（现网遗留/旁路写入均在此显形）。
+    """
+    rows = conn.execute(
+        """SELECT te.id AS entry_id,
+                  te.entry_role AS entry_role,
+                  v.id AS variety_id,
+                  v.code AS variety_code,
+                  v.name AS variety_name,
+                  v.crop AS variety_crop,
+                  ts.crop AS season_crop,
+                  ts.code AS season_code
+             FROM trial_entries te
+             JOIN varieties v ON v.id = te.variety_id
+             JOIN trial_seasons ts ON ts.id = te.season_id
+            WHERE te.season_id = ? AND v.crop != ts.crop
+            ORDER BY te.id""",
+        (season_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def crop_conflict_note(conflicts: list[dict]) -> str:
+    codes = "、".join(c["variety_code"] for c in conflicts[:8])
+    return f"作物不一致入试行 {len(conflicts)} 条（{codes}），禁止入试/布设，须清退或对齐作物"
+
+
+def assert_can_add_entry(
+    season_status: str,
+    existing_count: int,
+    role: str,
+    season_crop: str | None = None,
+    variety_crop: str | None = None,
+) -> None:
     if season_status != "open":
         raise HTTPException(409, "试验季非开放态，禁止入试")
     if role not in ("candidate", "check", "border"):
         raise HTTPException(400, "入试角色非法")
     if existing_count > 80:
         raise HTTPException(409, "单季入试品种过多")
+    # seedtrial-13：季门卫联查品种册作物，作物不一致禁入试（甲路径同事务核验）
+    if season_crop is not None and variety_crop is not None:
+        assert_crop_consistent(season_crop, variety_crop)
 
 
 def assert_plot_layout(replicate_no: int, area_m2: float, plot_role: str) -> None:

@@ -43,12 +43,13 @@ input, select, textarea { background: var(--bg1); border: 1px solid var(--line);
 .data-table th, .data-table td { border-bottom: 1px solid var(--line); padding: .55rem .45rem; text-align: left; }
 .data-table th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: none; }
 .data-table.stripe tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+.data-table tr.row-conflict td { background: rgba(212,106,106,.14); }
 .num { font-variant-numeric: tabular-nums; }
 .pill { display: inline-block; padding: .1rem .45rem; border-radius: 999px; font-size: .75rem;
   background: var(--bg2); border: 1px solid var(--line); }
 .pill.ok { color: var(--accent); border-color: #4f945c; }
 .pill.warn { color: var(--accent2); }
-.pill.bad { color: var(--danger); }
+.pill.bad { color: var(--danger); border-color: var(--danger); background: rgba(212,106,106,.10); }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .85rem 1rem; }
 .card .k { color: var(--muted); font-size: .75rem; }

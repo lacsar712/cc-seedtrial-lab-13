@@ -6,10 +6,14 @@ export const plotView = `
     <button class="btn" @click="loadPlots">刷新小区</button>
   </div>
   <table class="data-table stripe">
-    <thead><tr><th>小区</th><th>品种</th><th>重复</th><th>角色</th><th>面积㎡</th></tr></thead>
+    <thead><tr><th>小区</th><th>品种</th><th>作物核验</th><th>重复</th><th>角色</th><th>面积㎡</th></tr></thead>
     <tbody>
-      <tr v-for="p in plots" :key="p.id">
+      <tr v-for="p in plots" :key="p.id" :class="p.variety_crop && p.season_crop && p.variety_crop !== p.season_crop ? 'row-conflict' : ''">
         <td>{{ p.plot_code }}</td><td>{{ p.variety_name }} <span class="muted">{{ p.variety_code }}</span></td>
+        <td>
+          <span class="pill ok" v-if="!p.variety_crop || !p.season_crop || p.variety_crop === p.season_crop">{{ p.variety_crop || '—' }}</span>
+          <span class="pill bad" v-else :title="'品种作物 ' + p.variety_crop + ' 与试验季作物 ' + p.season_crop + ' 不一致'">{{ p.variety_crop }}≠{{ p.season_crop }}</span>
+        </td>
         <td class="num">{{ p.replicate_no }}</td><td><span class="pill">{{ p.plot_role }}</span></td>
         <td class="num">{{ p.area_m2 }}</td>
       </tr>

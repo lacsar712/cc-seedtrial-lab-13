@@ -18,14 +18,30 @@ export const seasonView = `
     </div>
     <p class="hint">创建后默认开放入试；关季会锁住后续性状记载写口。</p>
   </div>
+  <div class="panel" v-if="seasons.some(s => s.crop_conflict_count)">
+    <h3 style="color:var(--danger)">作物不一致禁入试</h3>
+    <p class="muted">以下试验季存在品种作物与季作物错位的入试行；服务端入试闸与小区布设闸已同拒，错位行须清退或对齐作物，页面不得亮可入试假绿。</p>
+    <p v-for="s in seasons.filter(x => x.crop_conflict_count)" :key="s.id">
+      <strong>{{ s.code }}</strong>（季作物 {{ s.crop }}）：
+      <span class="pill bad" v-for="c in s.crop_conflicts" :key="c.entry_id">
+        {{ c.variety_code }} · 品种{{ c.variety_crop }}≠季{{ c.season_crop }}
+      </span>
+    </p>
+  </div>
   <table class="data-table stripe">
-    <thead><tr><th>编号</th><th>作物</th><th>区域</th><th>年</th><th>状态</th><th>入试</th><th>小区</th><th></th></tr></thead>
+    <thead><tr><th>编号</th><th>作物</th><th>区域</th><th>年</th><th>状态</th><th>作物核验</th><th>入试</th><th>小区</th><th></th></tr></thead>
     <tbody>
       <tr v-for="s in seasons" :key="s.id">
         <td>{{ s.code }}</td><td>{{ s.crop }}</td><td>{{ s.region }}</td><td>{{ s.year }}</td>
         <td>
           <span class="pill" :class="s.status==='open'?'ok':'warn'">
             {{ s.status==='open'?'开放入试':'已关季' }}
+          </span>
+        </td>
+        <td>
+          <span class="pill ok" v-if="!s.crop_conflict_count">作物一致</span>
+          <span class="pill bad" v-else :title="(s.crop_conflicts||[]).map(c => c.variety_code + ' 品种' + c.variety_crop + '≠季' + c.season_crop).join('；')">
+            作物冲突 {{ s.crop_conflict_count }}
           </span>
         </td>
         <td class="num">{{ s.entry_count }}</td><td class="num">{{ s.plot_count }}</td>

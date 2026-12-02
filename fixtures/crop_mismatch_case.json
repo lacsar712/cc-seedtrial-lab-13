@@ -1,0 +1,15 @@
+{
+  "case": "玉米品种入水稻季",
+  "ticket": "seedtrial-13",
+  "season_code": "SQ-2025A",
+  "season_crop": "水稻",
+  "variety_code": "VN-YM-07",
+  "variety_name": "豫密七号",
+  "variety_crop": "玉米",
+  "entry_role": "candidate",
+  "fresh_season": {"code": "SQ-2026C", "crop": "水稻", "region": "华南", "year": 2026},
+  "race_season": {"code": "SQ-2026R", "crop": "水稻", "region": "东北", "year": 2026},
+  "race_variety_code": "VN-RY-01",
+  "mutex_key_prefix": "入试互斥",
+  "expect": "作物不一致禁入试：作物一致核验与正式入试行同事务（甲路径），不一致则事务失败、入试册无新行；小区布设闸同拒；试验季页不得映成可入试假绿"
+}

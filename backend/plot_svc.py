@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from auth import AuthHeader, require_dispatcher, require_user
 from db import connect, now_iso, write_audit
+from season_rules import assert_crop_consistent
 
 router = APIRouter(tags=["plot"])
 
@@ -28,25 +29,56 @@ class PlotBatchIn(BaseModel):
     area_m2: float = 20.0
 
 
+def _assert_entry_layout_gate(conn, season_id: int, entry_id: int):
+    """小区布设入试闸（seedtrial-13 联改第二闸）：
+
+    入试行↔试验季匹配、季开放、且品种册作物与季作物一致；
+    错位入试行（如玉米入水稻季）不得经布设小区变成事实入试。
+    """
+    row = conn.execute(
+        """SELECT te.id AS entry_id,
+                  te.season_id AS entry_season_id,
+                  ts.status AS season_status,
+                  ts.crop AS season_crop,
+                  v.crop AS variety_crop,
+                  v.code AS variety_code
+             FROM trial_entries te
+             JOIN trial_seasons ts ON ts.id = te.season_id
+             JOIN varieties v ON v.id = te.variety_id
+            WHERE te.id = ?""",
+        (entry_id,),
+    ).fetchone()
+    if not row or row["entry_season_id"] != season_id:
+        raise HTTPException(400, "入试行与试验季不匹配")
+    if row["season_status"] != "open":
+        raise HTTPException(409, "试验季不可布设小区")
+    assert_crop_consistent(row["season_crop"], row["variety_crop"])
+    return row
+
+
 @router.get("/api/plots")
 def list_plots(authorization: AuthHeader, season_id: int | None = None):
     require_user(authorization)
     with connect() as conn:
         if season_id:
             rows = conn.execute(
-                """SELECT fp.*, v.code AS variety_code, v.name AS variety_name, te.entry_role
+                """SELECT fp.*, v.code AS variety_code, v.name AS variety_name,
+                          v.crop AS variety_crop, ts.crop AS season_crop, te.entry_role
                    FROM field_plots fp
                    JOIN trial_entries te ON te.id=fp.entry_id
                    JOIN varieties v ON v.id=te.variety_id
+                   JOIN trial_seasons ts ON ts.id=fp.season_id
                    WHERE fp.season_id=? ORDER BY fp.plot_code""",
                 (season_id,),
             ).fetchall()
         else:
             rows = conn.execute(
-                """SELECT fp.*, v.code AS variety_code, v.name AS variety_name, te.entry_role
+                """SELECT fp.*, v.code AS variety_code, v.name AS variety_name,
+                          v.crop AS variety_crop, ts.crop AS season_crop, te.entry_role
                    FROM field_plots fp
                    JOIN trial_entries te ON te.id=fp.entry_id
                    JOIN varieties v ON v.id=te.variety_id
+                   JOIN trial_seasons ts ON ts.id=fp.season_id
                    ORDER BY fp.season_id, fp.plot_code LIMIT 300"""
             ).fetchall()
     return {"items": [dict(r) for r in rows]}
@@ -56,12 +88,7 @@ def list_plots(authorization: AuthHeader, season_id: int | None = None):
 def create_plot(body: PlotIn, authorization: AuthHeader):
     user = require_dispatcher(authorization)
     with connect() as conn:
-        entry = conn.execute("SELECT * FROM trial_entries WHERE id=?", (body.entry_id,)).fetchone()
-        if not entry or entry["season_id"] != body.season_id:
-            raise HTTPException(400, "入试行与试验季不匹配")
-        season = conn.execute("SELECT status FROM trial_seasons WHERE id=?", (body.season_id,)).fetchone()
-        if not season or season["status"] != "open":
-            raise HTTPException(409, "试验季不可布设小区")
+        _assert_entry_layout_gate(conn, body.season_id, body.entry_id)
         try:
             cur = conn.execute(
                 """INSERT INTO field_plots(season_id,entry_id,plot_code,replicate_no,plot_role,area_m2)
@@ -80,9 +107,7 @@ def batch_plots(body: PlotBatchIn, authorization: AuthHeader):
     user = require_dispatcher(authorization)
     created = []
     with connect() as conn:
-        entry = conn.execute("SELECT * FROM trial_entries WHERE id=?", (body.entry_id,)).fetchone()
-        if not entry or entry["season_id"] != body.season_id:
-            raise HTTPException(400, "入试行与试验季不匹配")
+        _assert_entry_layout_gate(conn, body.season_id, body.entry_id)
         for i in range(1, body.replicates + 1):
             code = f"{body.prefix}-{i:02d}"
             cur = conn.execute(

@@ -9,6 +9,9 @@ export const compareView = `
   </div>
   <div class="panel" v-if="compareResult">
     <h3>{{ compareResult.candidate && compareResult.candidate.name }} vs {{ compareResult.check && compareResult.check.name }}</h3>
+    <p v-if="compareResult.crop_match === false" class="callout bad">
+      作物冲突：候选 {{ compareResult.candidate.crop }} / 对照 {{ compareResult.check.crop }} 与试验季 {{ compareResult.season_crop }} 不一致，对照差仅供排查，不得作为入试合规依据。
+    </p>
     <table class="data-table stripe">
       <thead><tr><th>性状</th><th>候选均值</th><th>对照均值</th><th>差</th><th>候选跨度</th></tr></thead>
       <tbody>

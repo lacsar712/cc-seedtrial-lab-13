@@ -16,5 +16,11 @@ export const overviewView = `
       <button class="btn" @click="loadSeasonBoard">刷新</button>
     </div>
     <p class="muted" v-if="seasonBoard">入试 {{ seasonBoard.entries }} · 小区 {{ seasonBoard.plots }} · DUS {{ formatMap(seasonBoard.dus_by_status) }} · 证书 {{ formatMap(seasonBoard.certs_by_kind) }}</p>
+    <p v-if="seasonBoard && seasonBoard.crop_conflicts && seasonBoard.crop_conflicts.length" style="color:var(--danger);font-weight:600;line-height:1.9">
+      作物冲突 {{ seasonBoard.crop_conflict_count }} 条，作物不一致禁入试：
+      <span class="pill bad" v-for="c in seasonBoard.crop_conflicts" :key="c.entry_id">
+        {{ c.variety_code }} · 品种{{ c.variety_crop }}≠季{{ c.season_crop }}
+      </span>
+    </p>
   </div>
 </section>`;
